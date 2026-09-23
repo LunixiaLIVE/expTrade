@@ -121,11 +121,12 @@ Per-player thresholds set with `/exptrade threshold` are stored separately in **
 
 | Branch | Minecraft | Loaders | Dependencies | Log |
 |:------:|:---------:|:-------:|:------------:|:---:|
-| [`multi_26.2`](https://github.com/LunixiaLIVE/expTrade/tree/multi_26.2) | 26.2.x | Fabric · NeoForge | Fabric API *(Fabric only)* | [📄](https://github.com/LunixiaLIVE/expTrade/blob/multi_26.2/CHANGELOG.md) |
-| [`multi_26.1`](https://github.com/LunixiaLIVE/expTrade/tree/multi_26.1) | 26.1, 26.1.1, 26.1.2 | Fabric · NeoForge | Fabric API *(Fabric only)* | [📄](https://github.com/LunixiaLIVE/expTrade/blob/multi_26.1/CHANGELOG.md) |
+| [`multi_26.1-3`](https://github.com/LunixiaLIVE/expTrade/tree/multi_26.1-3) | 26.1 – 26.3 *(one jar for all)* | Fabric · NeoForge | Fabric API *(Fabric only)* | [📄](https://github.com/LunixiaLIVE/expTrade/blob/multi_26.1-3/CHANGELOG.md) |
 | [`multi_1.21.11`](https://github.com/LunixiaLIVE/expTrade/tree/multi_1.21.11) | 1.21.11 | Fabric · NeoForge | Fabric API *(Fabric only)* | [📄](https://github.com/LunixiaLIVE/expTrade/blob/multi_1.21.11/CHANGELOG.md) |
 | [`multi_1.21.9`](https://github.com/LunixiaLIVE/expTrade/tree/multi_1.21.9) | 1.21.9–1.21.10 | Fabric · NeoForge | Fabric API *(Fabric only)* | [📄](https://github.com/LunixiaLIVE/expTrade/blob/multi_1.21.9/CHANGELOG.md) |
 | [`plugin_1.21.11`](https://github.com/LunixiaLIVE/expTrade/tree/plugin_1.21.11) | 1.21.11 | Paper | Paper (no extra deps) | — |
+| [`multi_26.2`](https://github.com/LunixiaLIVE/expTrade/tree/multi_26.2) | 26.2.x *(archived)* | Fabric · NeoForge | Fabric API *(Fabric only)* | [📄](https://github.com/LunixiaLIVE/expTrade/blob/multi_26.2/CHANGELOG.md) |
+| [`multi_26.1`](https://github.com/LunixiaLIVE/expTrade/tree/multi_26.1) | 26.1, 26.1.1, 26.1.2 *(archived)* | Fabric · NeoForge | Fabric API *(Fabric only)* | [📄](https://github.com/LunixiaLIVE/expTrade/blob/multi_26.1/CHANGELOG.md) |
 
 > [!TIP]
 > Every `multi_*` branch builds **one `-multi.jar` that runs on both Fabric and NeoForge**. On 26.x it's a single merged jar (Minecraft is unobfuscated there); on 1.21.x it's a jar-in-jar bundle with the Fabric and NeoForge builds nested inside, each loader picking its own. Per-loader `-fabric` / `-neoforge` jars are produced too (`build/staging/`). Fully self-contained — **no extra library mods to install**.
@@ -136,7 +137,7 @@ Per-player thresholds set with `/exptrade threshold` are stored separately in **
 Each code branch is a self-contained Gradle project. Grab the branch for your Minecraft version:
 
 ```bash
-git clone -b multi_26.2 https://github.com/LunixiaLIVE/expTrade.git
+git clone -b multi_26.1-3 https://github.com/LunixiaLIVE/expTrade.git
 cd expTrade
 ./gradlew build
 ```
