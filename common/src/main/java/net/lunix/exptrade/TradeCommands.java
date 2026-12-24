@@ -1,7 +1,7 @@
 package net.lunix.exptrade;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -19,11 +19,11 @@ public class TradeCommands {
                 .then(Commands.literal("give")
                         .then(Commands.argument("player", EntityArgument.player())
                                 .then(Commands.literal("levels")
-                                        .then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                                        .then(Commands.argument("amount", IntegerArgument.integer(1))
                                                 .executes(ctx -> {
                                                     ServerPlayer giver = ctx.getSource().getPlayerOrException();
                                                     ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
-                                                    int amount = IntegerArgumentType.getInteger(ctx, "amount");
+                                                    int amount = IntegerArgument.getInteger(ctx, "amount");
                                                     TradeManager.offer(giver, target, amount, false, false, ctx.getSource().getServer());
                                                     return 1;
                                                 })
@@ -38,11 +38,11 @@ public class TradeCommands {
                                         )
                                 )
                                 .then(Commands.literal("exp")
-                                        .then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                                        .then(Commands.argument("amount", IntegerArgument.integer(1))
                                                 .executes(ctx -> {
                                                     ServerPlayer giver = ctx.getSource().getPlayerOrException();
                                                     ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
-                                                    int amount = IntegerArgumentType.getInteger(ctx, "amount");
+                                                    int amount = IntegerArgument.getInteger(ctx, "amount");
                                                     TradeManager.offer(giver, target, amount, true, false, ctx.getSource().getServer());
                                                     return 1;
                                                 })
@@ -63,11 +63,11 @@ public class TradeCommands {
                 .then(Commands.literal("request")
                         .then(Commands.argument("player", EntityArgument.player())
                                 .then(Commands.literal("levels")
-                                        .then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                                        .then(Commands.argument("amount", IntegerArgument.integer(1))
                                                 .executes(ctx -> {
                                                     ServerPlayer requester = ctx.getSource().getPlayerOrException();
                                                     ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
-                                                    int amount = IntegerArgumentType.getInteger(ctx, "amount");
+                                                    int amount = IntegerArgument.getInteger(ctx, "amount");
                                                     TradeManager.request(requester, target, amount, false, false, ctx.getSource().getServer());
                                                     return 1;
                                                 })
@@ -82,11 +82,11 @@ public class TradeCommands {
                                         )
                                 )
                                 .then(Commands.literal("exp")
-                                        .then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                                        .then(Commands.argument("amount", IntegerArgument.integer(1))
                                                 .executes(ctx -> {
                                                     ServerPlayer requester = ctx.getSource().getPlayerOrException();
                                                     ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
-                                                    int amount = IntegerArgumentType.getInteger(ctx, "amount");
+                                                    int amount = IntegerArgument.getInteger(ctx, "amount");
                                                     TradeManager.request(requester, target, amount, true, false, ctx.getSource().getServer());
                                                     return 1;
                                                 })
@@ -161,10 +161,10 @@ public class TradeCommands {
 
                 // /exptrade threshold <levels>
                 .then(Commands.literal("threshold")
-                        .then(Commands.argument("levels", IntegerArgumentType.integer(0))
+                        .then(Commands.argument("levels", IntegerArgument.integer(0))
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
-                                    int threshold = IntegerArgumentType.getInteger(ctx, "levels");
+                                    int threshold = IntegerArgument.getInteger(ctx, "levels");
                                     PlayerDataStore.setThreshold(player.getUUID(), threshold);
                                     player.sendSystemMessage(Component.literal("§aYour XP trade threshold set to §e"
                                             + threshold + " §alevels."));
@@ -180,11 +180,11 @@ public class TradeCommands {
                                 .then(Commands.argument("from", EntityArgument.player())
                                         .then(Commands.argument("to", EntityArgument.player())
                                                 .then(Commands.literal("levels")
-                                                        .then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                                                        .then(Commands.argument("amount", IntegerArgument.integer(1))
                                                                 .executes(ctx -> {
                                                                     ServerPlayer from = EntityArgument.getPlayer(ctx, "from");
                                                                     ServerPlayer to = EntityArgument.getPlayer(ctx, "to");
-                                                                    int amount = IntegerArgumentType.getInteger(ctx, "amount");
+                                                                    int amount = IntegerArgument.getInteger(ctx, "amount");
                                                                     TradeManager.adminTransfer(from, to, amount, false, false, ctx.getSource());
                                                                     return 1;
                                                                 })
@@ -199,11 +199,11 @@ public class TradeCommands {
                                                         )
                                                 )
                                                 .then(Commands.literal("exp")
-                                                        .then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                                                        .then(Commands.argument("amount", IntegerArgument.integer(1))
                                                                 .executes(ctx -> {
                                                                     ServerPlayer from = EntityArgument.getPlayer(ctx, "from");
                                                                     ServerPlayer to = EntityArgument.getPlayer(ctx, "to");
-                                                                    int amount = IntegerArgumentType.getInteger(ctx, "amount");
+                                                                    int amount = IntegerArgument.getInteger(ctx, "amount");
                                                                     TradeManager.adminTransfer(from, to, amount, true, false, ctx.getSource());
                                                                     return 1;
                                                                 })
@@ -238,9 +238,9 @@ public class TradeCommands {
                 .then(Commands.literal("config")
                         .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                         .then(Commands.literal("timeout")
-                                .then(Commands.argument("seconds", IntegerArgumentType.integer(10, 300))
+                                .then(Commands.argument("seconds", IntegerArgument.integer(10, 300))
                                         .executes(ctx -> {
-                                            int seconds = IntegerArgumentType.getInteger(ctx, "seconds");
+                                            int seconds = IntegerArgument.getInteger(ctx, "seconds");
                                             ModConfig.get().timeoutSeconds = seconds;
                                             ModConfig.save();
                                             ctx.getSource().sendSuccess(() -> Component.literal(
@@ -250,9 +250,9 @@ public class TradeCommands {
                                 )
                         )
                         .then(Commands.literal("maxqueue")
-                                .then(Commands.argument("size", IntegerArgumentType.integer(1, 50))
+                                .then(Commands.argument("size", IntegerArgument.integer(1, 50))
                                         .executes(ctx -> {
-                                            int size = IntegerArgumentType.getInteger(ctx, "size");
+                                            int size = IntegerArgument.getInteger(ctx, "size");
                                             ModConfig.get().maxQueueSize = size;
                                             ModConfig.save();
                                             ctx.getSource().sendSuccess(() -> Component.literal(
