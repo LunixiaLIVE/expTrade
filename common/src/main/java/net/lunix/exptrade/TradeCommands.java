@@ -3,12 +3,12 @@ package net.lunix.exptrade;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 
 public class TradeCommands {
 
@@ -175,7 +175,7 @@ public class TradeCommands {
 
                 // /exptrade admin ... (admin only)
                 .then(Commands.literal("admin")
-                        .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("transfer")
                                 .then(Commands.argument("from", EntityArgument.player())
                                         .then(Commands.argument("to", EntityArgument.player())
@@ -236,7 +236,7 @@ public class TradeCommands {
 
                 // /exptrade config ... (admin only)
                 .then(Commands.literal("config")
-                        .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("timeout")
                                 .then(Commands.argument("seconds", IntegerArgument.integer(10, 300))
                                         .executes(ctx -> {
