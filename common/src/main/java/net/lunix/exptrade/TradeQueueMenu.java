@@ -54,7 +54,7 @@ public class TradeQueueMenu extends AbstractContainerMenu {
         for (int row = 0; row < rows; row++) {
             for (int col = 0; col < 9; col++) {
                 final int index = row * 9 + col;
-                addSlot(new Slot(container, index, 8 + col * 18, 18 + row * 18) {
+                addSlot(new Slot(container, index, 8 + col * 18, 18 + row * 18, Slot.Section.CONTAINER) {
                     @Override public boolean mayPickup(Player p) { return false; }
                     @Override public boolean mayPlace(ItemStack s) { return false; }
                 });
@@ -64,12 +64,12 @@ public class TradeQueueMenu extends AbstractContainerMenu {
         // Player inventory rows
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, rows * 18 + 13 + row * 18));
+                addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, rows * 18 + 13 + row * 18, Slot.Section.INVENTORY));
             }
         }
         // Hotbar
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(playerInventory, col, 8 + col * 18, rows * 18 + 71));
+            addSlot(new Slot(playerInventory, col, 8 + col * 18, rows * 18 + 71, Slot.Section.HOTBAR));
         }
     }
 

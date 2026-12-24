@@ -7,5 +7,5 @@ pluginManagement {
     }
 }
 
-rootProject.name = "expTrade_multi_26.1-3"
+rootProject.name = "expTrade_multi_26.4"
 include("common", "fabric", "neoforge")
