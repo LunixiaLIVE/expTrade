@@ -6,8 +6,8 @@ import com.google.gson.reflect.TypeToken;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.lang.reflect.Type;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -29,27 +29,28 @@ public class PlayerDataStore {
         return ExpTradeCommon.CONFIG_DIR.resolve("exptrade").resolve("playerdata.json");
     }
 
+    /** Starts empty each load, so a world opened after another never sees the last one's data. */
     public static void load() {
+        data = new HashMap<>();
         Path path = dataPath();
-        if (Files.exists(path)) {
-            try (Reader reader = Files.newBufferedReader(path)) {
-                Map<String, PlayerEntry> loaded = GSON.fromJson(reader, MAP_TYPE);
-                if (loaded != null) data = loaded;
-            } catch (IOException e) {
-                ExpTradeCommon.LOGGER.warn("[expTrade] Failed to load player data: {}", e.getMessage());
+        if (!Files.exists(path)) return;
+        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+            Map<String, PlayerEntry> loaded = GSON.fromJson(reader, MAP_TYPE);
+            if (loaded != null) {
+                loaded.values().removeIf(e -> e == null);
+                loaded.values().forEach(e -> e.threshold = Math.max(0, e.threshold));
+                data = loaded;
             }
+        } catch (Exception e) {
+            JsonFiles.keepBroken(path, e);
         }
     }
 
     public static void save() {
         try {
-            Path path = dataPath();
-            Files.createDirectories(path.getParent());
-            try (Writer writer = Files.newBufferedWriter(path)) {
-                GSON.toJson(data, MAP_TYPE, writer);
-            }
+            JsonFiles.write(dataPath(), GSON.toJson(data, MAP_TYPE));
         } catch (IOException e) {
-            ExpTradeCommon.LOGGER.warn("[expTrade] Failed to save player data: {}", e.getMessage());
+            ExpTradeCommon.LOGGER.warn("[expTrade] Could not save playerdata.json: {}", e.toString());
         }
     }
 
@@ -59,7 +60,7 @@ public class PlayerDataStore {
     }
 
     public static void setThreshold(UUID uuid, int threshold) {
-        data.computeIfAbsent(uuid.toString(), k -> new PlayerEntry()).threshold = threshold;
+        data.computeIfAbsent(uuid.toString(), k -> new PlayerEntry()).threshold = Math.max(0, threshold);
         save();
     }
 }

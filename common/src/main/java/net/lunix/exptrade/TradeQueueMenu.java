@@ -1,9 +1,10 @@
 package net.lunix.exptrade;
 
 import com.mojang.authlib.GameProfile;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -19,13 +20,23 @@ import net.minecraft.world.item.component.ResolvableProfile;
 
 import java.util.List;
 
+/**
+ * One trade per row. When the queue has more trades than the window has rows, the
+ * bottom row holds page buttons.
+ *
+ * The window updates in place (once a second, and after every click) instead of being
+ * reopened, because reopening a window moves the player's mouse to the middle. It is
+ * only reopened when it has to grow.
+ */
 public class TradeQueueMenu extends AbstractContainerMenu {
 
-    public record TradeRow(GameProfile initiatorProfile, boolean isOffer,
+    public record TradeRow(long id, GameProfile initiatorProfile, boolean isOffer,
                            String description, long expiresAt) {
-        public java.util.UUID initiatorId() { return initiatorProfile.id(); }
         public String initiatorName() { return initiatorProfile.name(); }
     }
+
+    private static final int MAX_ROWS = 6;
+    private static final int PREV_COL = 0, PAGE_COL = 4, NEXT_COL = 8;
 
     private static MenuType<?> menuType(int rows) {
         return switch (rows) {
@@ -38,18 +49,29 @@ public class TradeQueueMenu extends AbstractContainerMenu {
         };
     }
 
-    private final List<TradeRow> trades;
+    private static int rowsFor(int trades) {
+        return Math.clamp(trades, 1, MAX_ROWS);
+    }
+
+    private final ServerPlayer viewer;
+    private final MinecraftServer server;
+    /** Fixed for the life of the window. */
     private final int rows;
     private final SimpleContainer container;
+    private int page;
+    private int pages = 1;
+    /** The trades on the current page, top to bottom. */
+    private List<TradeRow> shown = List.of();
     private int tickCount = 0;
 
-    public TradeQueueMenu(int containerId, Inventory playerInventory, List<TradeRow> trades) {
-        super(menuType(Math.min(Math.max(trades.size(), 1), 6)), containerId);
-        this.trades = trades;
-        this.rows = Math.min(Math.max(trades.size(), 1), 6);
-
+    public TradeQueueMenu(int containerId, Inventory playerInventory, ServerPlayer viewer,
+                          MinecraftServer server, int trades, int page) {
+        super(menuType(rowsFor(trades)), containerId);
+        this.viewer = viewer;
+        this.server = server;
+        this.rows = rowsFor(trades);
+        this.page = page;
         this.container = new SimpleContainer(rows * 9);
-        populate(container);
 
         for (int row = 0; row < rows; row++) {
             for (int col = 0; col < 9; col++) {
@@ -71,73 +93,93 @@ public class TradeQueueMenu extends AbstractContainerMenu {
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(playerInventory, col, 8 + col * 18, rows * 18 + 71, Slot.Section.HOTBAR));
         }
+
+        refresh();
     }
 
-    private void populate(SimpleContainer container) {
-        for (int r = 0; r < rows; r++) {
-            if (r >= trades.size()) continue;
-            TradeRow trade = trades.get(r);
+    /** Whether this window is too small for the queue as it is now. */
+    private boolean tooSmall(int trades) {
+        return trades > rows && rows < 2;
+    }
 
-            // Slot 0: Clock — TTL countdown in seconds
-            long remainingSecs = Math.max(0, (trade.expiresAt() - System.currentTimeMillis()) / 1000);
-            ItemStack clock = new ItemStack(Items.CLOCK);
-            clock.set(DataComponents.CUSTOM_NAME,
-                    Component.literal("§e" + remainingSecs + "s remaining").withStyle(s -> s.withItalic(false)));
-            container.setItem(r * 9, clock);
+    /** Rebuilds the contents from the live queue, keeping the window and the mouse where they are. */
+    private void refresh() {
+        List<TradeRow> all = TradeManager.queueRows(viewer, server);
+        boolean paged = all.size() > rows;
+        int perPage = paged ? Math.max(1, rows - 1) : rows;
+        pages = Math.max(1, (all.size() + perPage - 1) / perPage);
+        page = Math.clamp(page, 0, pages - 1);
+        int start = page * perPage;
+        shown = all.subList(Math.min(start, all.size()), Math.min(all.size(), start + perPage));
 
-            // Slot 1: Player head of the initiator
-            ItemStack head = new ItemStack(Items.PLAYER_HEAD);
-            head.set(DataComponents.PROFILE, ResolvableProfile.createResolved(trade.initiatorProfile()));
-            head.set(DataComponents.CUSTOM_NAME,
-                    Component.literal("§e" + trade.initiatorName()).withStyle(s -> s.withItalic(false)));
-            container.setItem(r * 9 + 1, head);
+        container.clearContent();
+        for (int r = 0; r < shown.size(); r++) fillRow(r, shown.get(r));
 
-            // Slot 2: Bucket — empty bucket = request, water bucket = offer
-            ItemStack bucket = trade.isOffer()
-                    ? new ItemStack(Items.WATER_BUCKET)
-                    : new ItemStack(Items.BUCKET);
-            bucket.set(DataComponents.CUSTOM_NAME,
-                    Component.literal(trade.isOffer() ? "§bOffer" : "§9Request").withStyle(s -> s.withItalic(false)));
-            container.setItem(r * 9 + 2, bucket);
-
-            // Slot 3: Paper — trade details
-            ItemStack paper = new ItemStack(Items.PAPER);
-            paper.set(DataComponents.CUSTOM_NAME,
-                    Component.literal("§eTrade Details").withStyle(s -> s.withItalic(false)));
-            paper.set(DataComponents.LORE, new ItemLore(List.of(
-                    Component.literal("§7From: §e" + trade.initiatorName()).withStyle(s -> s.withItalic(false)),
-                    Component.literal("§7Type: §e" + (trade.isOffer() ? "Offer" : "Request")).withStyle(s -> s.withItalic(false)),
-                    Component.literal("§7Amount: §f" + trade.description()).withStyle(s -> s.withItalic(false))
-            )));
-            container.setItem(r * 9 + 3, paper);
-
-            // Slots 4–6: intentionally empty
-
-            // Slot 7: Recovery compass — accept
-            ItemStack accept = new ItemStack(Items.RECOVERY_COMPASS);
-            accept.set(DataComponents.CUSTOM_NAME,
-                    Component.literal("§a§lAccept").withStyle(s -> s.withItalic(false)));
-            container.setItem(r * 9 + 7, accept);
-
-            // Slot 8: Compass — decline
-            ItemStack decline = new ItemStack(Items.COMPASS);
-            decline.set(DataComponents.CUSTOM_NAME,
-                    Component.literal("§c§lDecline").withStyle(s -> s.withItalic(false)));
-            container.setItem(r * 9 + 8, decline);
+        if (paged && rows >= 2) {
+            int nav = (rows - 1) * 9;
+            if (page > 0)
+                container.setItem(nav + PREV_COL, named(new ItemStack(Items.ARROW),
+                        Component.literal("Previous page").withStyle(ChatFormatting.YELLOW)));
+            container.setItem(nav + PAGE_COL, named(new ItemStack(Items.BOOK),
+                    Component.literal("Page " + (page + 1) + " of " + pages + " (" + all.size() + " of "
+                            + ModConfig.get().maxQueueSize + " trades)").withStyle(ChatFormatting.GRAY)));
+            if (page < pages - 1)
+                container.setItem(nav + NEXT_COL, named(new ItemStack(Items.ARROW),
+                        Component.literal("Next page").withStyle(ChatFormatting.YELLOW)));
         }
+    }
+
+    private static ItemStack named(ItemStack stack, Component name) {
+        stack.set(DataComponents.CUSTOM_NAME, name.copy().withStyle(s -> s.withItalic(false)));
+        return stack;
+    }
+
+    private static Component plain(String s, ChatFormatting color) {
+        return Component.literal(s).withStyle(color).withStyle(st -> st.withItalic(false));
+    }
+
+    private void fillRow(int r, TradeRow trade) {
+        int base = r * 9;
+
+        // Slot 0: clock, time left in seconds
+        long remainingSecs = Math.max(0, (trade.expiresAt() - System.currentTimeMillis()) / 1000);
+        container.setItem(base, named(new ItemStack(Items.CLOCK),
+                Component.literal(remainingSecs + "s remaining").withStyle(ChatFormatting.YELLOW)));
+
+        // Slot 1: the initiator's head
+        ItemStack head = new ItemStack(Items.PLAYER_HEAD);
+        head.set(DataComponents.PROFILE, ResolvableProfile.createResolved(trade.initiatorProfile()));
+        container.setItem(base + 1, named(head, Component.literal(trade.initiatorName()).withStyle(ChatFormatting.YELLOW)));
+
+        // Slot 2: water bucket = offer, empty bucket = request
+        container.setItem(base + 2, trade.isOffer()
+                ? named(new ItemStack(Items.WATER_BUCKET), Component.literal("Offer").withStyle(ChatFormatting.AQUA))
+                : named(new ItemStack(Items.BUCKET), Component.literal("Request").withStyle(ChatFormatting.BLUE)));
+
+        // Slot 3: paper, trade details
+        ItemStack paper = named(new ItemStack(Items.PAPER), Component.literal("Trade Details").withStyle(ChatFormatting.YELLOW));
+        paper.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.empty().append(plain("From: ", ChatFormatting.GRAY)).append(plain(trade.initiatorName(), ChatFormatting.YELLOW)),
+                Component.empty().append(plain("Type: ", ChatFormatting.GRAY)).append(plain(trade.isOffer() ? "Offer" : "Request", ChatFormatting.YELLOW)),
+                Component.empty().append(plain("Amount: ", ChatFormatting.GRAY)).append(plain(trade.description(), ChatFormatting.WHITE))
+        )));
+        container.setItem(base + 3, paper);
+
+        // Slots 4 to 6: intentionally empty
+
+        // Slot 7: recovery compass, accept
+        container.setItem(base + 7, named(new ItemStack(Items.RECOVERY_COMPASS),
+                Component.literal("Accept").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)));
+
+        // Slot 8: compass, decline
+        container.setItem(base + 8, named(new ItemStack(Items.COMPASS),
+                Component.literal("Decline").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
     }
 
     @Override
     public void broadcastChanges() {
-        if (++tickCount % 20 == 0) {
-            for (int r = 0; r < Math.min(trades.size(), rows); r++) {
-                long remainingSecs = Math.max(0, (trades.get(r).expiresAt() - System.currentTimeMillis()) / 1000);
-                ItemStack clock = new ItemStack(Items.CLOCK);
-                clock.set(DataComponents.CUSTOM_NAME,
-                        Component.literal("§e" + remainingSecs + "s remaining").withStyle(s -> s.withItalic(false)));
-                container.setItem(r * 9, clock);
-            }
-        }
+        // Once a second: clocks count down, expired trades drop off, new ones appear
+        if (++tickCount % 20 == 0) refresh();
         super.broadcastChanges();
     }
 
@@ -148,27 +190,26 @@ public class TradeQueueMenu extends AbstractContainerMenu {
 
         int row = slotId / 9;
         int col = slotId % 9;
-        if (row >= trades.size()) return;
 
-        MinecraftServer server = sp.level().getServer();
-        if (server == null) return;
-
-        if (col == 7) {
-            TradeManager.accept(sp, trades.get(row).initiatorId(), server);
-            refreshOrClose(sp, server);
-        } else if (col == 8) {
-            TradeManager.decline(sp, trades.get(row).initiatorId(), server);
-            refreshOrClose(sp, server);
+        if (pages > 1 && rows >= 2 && row == rows - 1) {
+            if (col == PREV_COL && page > 0) { page--; refresh(); }
+            else if (col == NEXT_COL && page < pages - 1) { page++; refresh(); }
+            return;
         }
-        // All other slots: intentionally blocked
+        if (row >= shown.size()) return;
+
+        long id = shown.get(row).id();
+        if (col == 7) TradeManager.acceptById(sp, id, server);
+        else if (col == 8) TradeManager.declineById(sp, id, server);
+        else return; // All other slots: intentionally blocked
+        afterAnswer(sp);
     }
 
-    private static void refreshOrClose(ServerPlayer sp, MinecraftServer server) {
-        if (TradeManager.hasPendingTrades(sp.getUUID())) {
-            TradeManager.openQueueGui(sp, server);
-        } else {
-            sp.closeContainer();
-        }
+    private void afterAnswer(ServerPlayer sp) {
+        int left = TradeManager.queueRows(sp, server).size();
+        if (left == 0) sp.closeContainer();
+        else if (tooSmall(left)) TradeManager.openQueueGui(sp, server, page);
+        else refresh();
     }
 
     @Override

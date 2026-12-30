@@ -7,8 +7,8 @@ import net.lunix.exptrade.ExpTradeCommon;
 import net.minecraft.resources.Identifier;
 
 /**
- * Kept solely for migrating legacy NBT threshold data to PlayerDataStore.
- * Do not use for new data storage.
+ * The threshold attachment old versions saved in player NBT. Registered only so it can
+ * be removed from player save files; its value is never read.
  */
 public class PlayerAttachments {
 

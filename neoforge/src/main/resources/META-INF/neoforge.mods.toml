@@ -6,8 +6,9 @@ license = "MIT"
     modId = "exptrade"
     version = "${version}"
     displayName = "expTrade"
+    authors = "LunixiaLIVE"
     description = "Player-to-player XP trading system with offer, request, and admin transfer support."
-    displayURL = "https://github.com/LunixiaLIVE/Lunixia-Minecraft-QOL-Mods"
+    displayURL = "https://github.com/LunixiaLIVE/expTrade"
 
 [[dependencies.exptrade]]
     modId = "neoforge"
